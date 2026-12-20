@@ -10,17 +10,19 @@ Restore a terminal workspace after a Linux desktop login. Keep your project tabs
 
 ## Configure in a terminal
 
-Run **`termberth`** to open the dashboard. Use the number keys or Tab to change pages, arrows to move and `q` to go back.
+Run **`termberth`** to open the dashboard. Use the number keys or Tab to change pages, arrows to move and `q` to close the current view. The layout fits terminals down to 44 columns and 12 rows. A larger window shows the monitor map, additional controls and more detail. Set `NO_COLOR=1` for a monochrome view.
 
 | Page | Actions |
 | --- | --- |
-| 1 Dashboard | Check service and save policy. Press `s` to request a save and `f` to refresh. |
+| 1 Home | Check the latest layout, save time and service state. Press Enter to preview, `s` to save or `f` to refresh. Home also refreshes automatically. |
 | 2 Snapshots | Press Enter for a numbered display map, `p` to pin or unpin and `n` to assign a name. |
 | 3 Workspaces | Open a named preview or press `d` to forget the name. |
-| 4 Settings | Press Enter for the editor. |
+| 4 Settings | Edit a setting with Enter, adjust durations with Left/Right and toggle switches with Space. |
 | 5 Diagnostics | Inspect installation, displays and the latest snapshot. Press `f` to repeat checks. |
 
-In a preview, use `l` to switch between saved and connected displays. Press `w` to select window numbers separated by spaces. Press `r` then type `y` and Enter to open the selection. Manual restores add windows to your desktop. Existing terminals stay open.
+The map groups windows that share a position at this scale. For example, `1·5` means windows 1 and 5 occupy the same area. Desk numbers identify distinct virtual desktops in order of appearance in the snapshot. They can differ from the desktop numbers in the compositor.
+
+In a preview, move with Up/Down, toggle windows with Space and select all with `a`. Use `w` to enter window numbers separated by spaces or `l` to switch between saved and connected displays. Press `r` then type `y` and Enter to open the selection. Manual restores add windows to your desktop. Existing terminals stay open.
 
 Run **`termberth config`** to go straight to settings. The top right shows the state of the Termberth user service. Move with the arrow keys, press Enter to edit a value and use Space to toggle a switch. Each row explains its purpose and limits. Press Esc to cancel an edit.
 

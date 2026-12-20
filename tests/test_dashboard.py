@@ -93,3 +93,90 @@ class InterfaceTests(unittest.TestCase):
     def test_unattended_restore_needs_confirmation(self):
         with patch("sys.stdin.isatty", return_value=False), self.assertRaises(SystemExit):
             self.command("restore")
+
+    def test_dashboard_scales_to_compact_and_wide_terminals(self):
+        from termberth.screen import cells
+
+        for h, w in ((12, 44), (15, 71), (24, 80), (32, 120)):
+            with self.subTest(size=(h, w)):
+                self.screen.reset_mock()
+                self.screen.getmaxyx.return_value = (h, w)
+                self.play("1\nq23451q")
+                output = []
+                for call in self.screen.addstr.call_args_list:
+                    y, x, text, _ = call.args
+                    self.assertLess(y, h)
+                    self.assertLessEqual(x + cells(text), w)
+                    output.append(text)
+                self.assertIn("Latest snapshot", " ".join(output))
+                self.assertIn("Save now", output)
+                self.assertIn("Save every", " ".join(output))
+                self.assertNotIn(str(state_dir()), " ".join(output))
+
+    @patch("termberth.dashboard.Workspace.restore")
+    def test_empty_selection_cannot_restore_everything(self, restore):
+        self.play("\n rqq")
+        restore.assert_not_called()
+
+    @patch("termberth.dashboard.Workspace.restore")
+    def test_keyboard_selection(self, restore):
+        path, layout = self.store.current()
+        (path / "sample2").mkdir()
+        write(path / "sample2/tabs.json", ["/"])
+        layout["windows"].append(dict(layout["windows"][0], uid="sample2"))
+        write(path / "layout.json", layout)
+        restore.return_value = []
+        self.play("\n w\x1bry\nq")
+        restore.assert_called_once_with(path.name, only=[2])
+
+    def test_switching_pages_protects_unsaved_settings(self):
+        original = config_file().read_bytes()
+        with patch("termberth.tui.service_state", return_value="active"):
+            self.play("4\n30m\n2n\n2y\nq")
+        self.assertEqual(config_file().read_bytes(), original)
+
+    def test_map_stacks_matching_rectangles(self):
+        from termberth.maps import monitors
+        from termberth.screen import Theme, View
+
+        view = View(self.screen, Theme())
+        _, layout = self.store.current()
+        layout["windows"].append(dict(layout["windows"][0], uid="other"))
+        self.assertTrue(monitors(view, layout, 3, 0, 60, 8))
+        self.assertIn("1·2", " ".join(c.args[2] for c in self.screen.addstr.call_args_list))
+
+    def test_wide_labels_are_clipped_by_column(self):
+        from termberth.screen import clip
+
+        self.assertEqual(clip("猫猫猫", 5), "猫猫…")
+        self.assertEqual(clip("a\nb", 4), "a b")
+
+    def test_idle_refresh_notices_completed_save(self):
+        dashboard = Dashboard(self.screen)
+        with patch("termberth.dashboard.subprocess.run"):
+            dashboard.handle(ord("s"))
+        self.assertTrue(dashboard.saving_until)
+        _, layout = self.store.current()
+        with self.store.stage() as path:
+            write(path / "layout.json", dict(layout, saved=200, windows=[]))
+        dashboard.refresh()
+        self.assertFalse(dashboard.saving_until)
+        self.assertEqual(dashboard.message, "Snapshot saved.")
+
+    def test_color_map(self):
+        import curses
+
+        from termberth.screen import Theme
+
+        with (
+            patch.dict(os.environ, NO_COLOR=""),
+            patch("curses.has_colors", return_value=True),
+            patch("curses.use_default_colors"),
+            patch("curses.COLORS", 256, create=True),
+            patch("curses.init_pair"),
+            patch("curses.color_pair", side_effect=lambda n: n << 8),
+        ):
+            theme = Theme()
+            self.assertTrue(theme.filled)
+            self.assertNotEqual(theme.tiles[0], theme.tiles[1])
+            self.assertNotEqual(theme.selected, curses.A_REVERSE)

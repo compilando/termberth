@@ -25,7 +25,7 @@
 
 ## Measurements for the 0.2 preview
 
-The 72 unit tests passed on Python 3.11 through 3.14. Combined statement and branch coverage was 64% for the package, 85% for the dashboard and 91% for workspace orchestration. Measure with `coverage run --branch --source=termberth -m unittest discover -s tests` and `coverage report`. Embedded Kitty code and live D-Bus tests run separately.
+The 80 unit tests passed on Python 3.11 through 3.14. Combined statement and branch coverage was 71% for the package, 85% for the dashboard and 91% for workspace orchestration. Measure with `coverage run --branch --source=termberth -m unittest discover -s tests` and `coverage report`. Embedded Kitty code and live D-Bus tests run separately.
 
 - On Plasma 6.8.4 with Kitty 0.51.1 the live smoke test checked synthetic text, current directory, placement, layout-only history, exclusion and automatic test exit.
 - Two disposable KWin sessions verified login restoration and daemon restarts. The test substitutes a local process for systemd launch. A full logout and physical reboot remain release gates.

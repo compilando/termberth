@@ -1,12 +1,12 @@
 """Keyboard settings editor. Curses is loaded only for interactive use."""
 
 import curses
-import os
 import textwrap
 from contextlib import suppress
 
 from .config import LIMITS
 from .preferences import FIELDS, Preferences, apply_settings, display, service_state
+from .screen import Theme, View, clip, interval
 
 GROUPS = {0: "SNAPSHOTS", 3: "RESTORE", 5: "TIMING", 8: "PRIVACY", 10: "ADAPTERS"}
 ENTER = (10, 13, curses.KEY_ENTER)
@@ -78,99 +78,75 @@ class Editor:
                 )
         return True
 
-    def draw(self, screen, accent, selected):
-        screen.erase()
-        height, width = screen.getmaxyx()
-        width = min(width, 88)
-        left = (screen.getmaxyx()[1] - width) // 2
-
-        def put(row, col, text, style=0):
-            if 0 <= row < height and col < width - 1:
-                screen.addnstr(row, left + col, text, width - col - 1, style)
-
-        if height < 12 or width < 44:
-            put(0, 0, "Resize to 44 x 12 or larger.")
-            put(1, 0, "Press q to quit.")
-            if self.confirm:
-                put(2, 0, "Discard edits? [y/N]")
-            return
-        put(0, 2, "Termberth", accent | curses.A_BOLD)
-        if width >= 50:
-            put(0, 14, "Settings", curses.A_BOLD)
-        state = "Service " + self.service
-        put(0, width - len(state) - 2, state, curses.A_DIM)
-        put(
-            1,
-            2,
-            "Unsaved changes" if self.prefs.dirty else "No pending edits",
-            accent if self.prefs.dirty else curses.A_DIM,
-        )
+    def draw(self, v, standalone=False):
+        field = FIELDS[self.index]
+        key = field.key
         lines: list[tuple[int | None, str]] = []
         for i, item in enumerate(FIELDS):
             if i in GROUPS:
                 lines.append((None, GROUPS[i]))
             lines.append((i, item.label))
         cursor = next(i for i, row in enumerate(lines) if row[0] == self.index)
-        room = height - 9
-        start = max(0, min(cursor - room // 2, len(lines) - room))
-        for y, (idx, label) in enumerate(lines[start : start + room], 3):
+        room = v.bottom - v.top - (3 if v.h >= 18 else 1)
+        for y, i in enumerate(interval(cursor, len(lines), room), v.top):
+            idx, label = lines[i]
             if idx is None:
-                put(y, 2, label, accent | curses.A_BOLD)
+                v.put(y, 0, label, v.t.secondary | curses.A_BOLD)
                 continue
             name = FIELDS[idx].key
             changed = self.prefs.values[name] != self.prefs.saved[name]
             value = display(name, self.prefs.values[name])
-            if len(value) > 13:
-                value = value[:10] + "..."
-            style = selected if idx == self.index else 0
-            mark = ">" if idx == self.index else " "
-            suffix = " *" if changed else "  "
-            put(y, 2, f"{mark} {label:<{width - 23}}{value:>13}{suffix} ", style)
-        field = FIELDS[self.index]
-        name = field.key
+            active = idx == self.index
+            style = v.t.selected if active else 0
+            mark = "▸ " if active else "  "
+            if active:
+                v.put(y, 0, " " * v.w, style)
+            v.put(y, 0, mark + label + (" *" if changed else ""), style)
+            value = clip(value, v.w - 25)
+            v.right(y, value, style or (v.t.good if value == "On" else v.t.dim), 1)
         help_text = field.help
-        if name in LIMITS:
-            lo, hi = LIMITS[name]
-            help_text += f" Range {display(name, lo)} to {display(name, hi)}."
-        elif name in ("terminals", "desktop"):
+        if key in LIMITS:
+            lo, hi = LIMITS[key]
+            help_text += f" Range {display(key, lo)} to {display(key, hi)}."
+        elif key in ("desktop", "terminals"):
             names = (
-                self.prefs.factory.terminals if name == "terminals" else self.prefs.factory.desktops
+                self.prefs.factory.terminals if key == "terminals" else self.prefs.factory.desktops
             )
-            help_text = "Available: " + ", ".join(names) + ". " + help_text
-        for offset, line in enumerate(textwrap.wrap(help_text, width - 5)[:2]):
-            put(height - 6 + offset, 2, line)
-        if self.confirm:
-            put(height - 3, 2, "Discard unsaved changes?  y / N", accent | curses.A_BOLD)
-        elif self.edit is not None:
-            put(height - 4, 2, f"{field.label} > {self.edit}_", accent | curses.A_BOLD)
-            put(height - 2, 2, "Enter confirm   Esc cancel", curses.A_DIM)
+            help_text = "Available options include " + ", ".join(names) + "."
+        if v.h >= 18:
+            for i, line in enumerate(textwrap.wrap(help_text, v.w)[:2]):
+                v.put(v.bottom - 2 + i, 0, line, v.t.dim)
         else:
-            keys = "Up/Down move   Enter edit   r default"
-            if width >= 62:
-                keys = "Up/Down move   Left/Right adjust   Enter edit   r default"
-            put(height - 2, 2, keys, curses.A_DIM)
-            actions = "s save   q quit"
+            v.put(v.bottom - 1, 0, help_text, v.t.dim)
+        if self.edit is not None:
+            v.put(
+                v.h - 2,
+                0,
+                self.message or (field.label + "  ▸ " + self.edit + "_")[-v.w :],
+                v.t.warn if self.message else v.t.accent,
+            )
+            v.shortcuts(v.h - 1, [("Enter", "Confirm"), ("Esc", "Cancel")])
+        elif self.confirm:
+            v.put(v.h - 2, 0, "Discard unsaved changes?  y / N", v.t.warn)
+        else:
+            actions = [("Enter", "Edit"), ("s", "Save")]
             if self.service == "active":
-                actions = "s save  a save + restart service  q quit"
-            put(height - 1, 2, actions, accent)
-        if self.message:
-            put(height - 3, 2, self.message, accent | curses.A_BOLD)
+                actions.append(("a", "Apply"))
+            actions.append(("r", "Reset"))
+            v.footer(actions, self.message, editor=standalone)
+            if self.prefs.dirty and v.h >= 18:
+                v.put(v.bottom, 2, " Unsaved changes ", v.t.warn)
 
     def run(self, screen):
         with suppress(curses.error):
             curses.curs_set(0)
         curses.set_escdelay(40)
-        accent, selected = curses.A_BOLD, curses.A_REVERSE
-        if curses.has_colors() and "NO_COLOR" not in os.environ:
-            try:
-                curses.use_default_colors()
-                curses.init_pair(1, curses.COLOR_CYAN, -1)
-                curses.init_pair(2, curses.COLOR_BLACK, curses.COLOR_CYAN)
-                accent, selected = curses.color_pair(1), curses.color_pair(2) | curses.A_BOLD
-            except curses.error:
-                pass
+        theme = Theme()
         while True:
-            self.draw(screen, accent, selected)
+            v = View(screen, theme)
+            if not v.small:
+                v.header(self.service, "Settings")
+                self.draw(v, standalone=True)
             key = screen.getch()
             height, width = screen.getmaxyx()
             if height < 12 or width < 44:
