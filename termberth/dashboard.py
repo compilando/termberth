@@ -159,7 +159,7 @@ class Dashboard:
         if v.bottom - y >= 5:
             y += int(v.bottom - y >= 6)
             half = v.w // 2
-            for x, label, rows in [
+            sections: list[tuple[int, str, list[tuple[str, str | int | bool]]]] = [
                 (
                     1,
                     "Automation",
@@ -181,7 +181,8 @@ class Dashboard:
                         ),
                     ],
                 ),
-            ]:
+            ]
+            for x, label, rows in sections:
                 v.put(y, x, label, v.t.secondary | curses.A_BOLD)
                 for i, (name, value) in enumerate(rows, 1):
                     text = ("On" if value else "Off") if isinstance(value, bool) else str(value)
