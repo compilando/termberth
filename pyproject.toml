@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "termberth"
+version = "0.2.0"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+description = "Restore terminal layouts, folders and scrollback across Linux desktop sessions"
+requires-python = ">=3.11"
+readme = "README.md"
+
+[project.urls]
+Repository = "https://github.com/compilando/termberth"
+Issues = "https://github.com/compilando/termberth/issues"
+
+[project.scripts]
+termberth = "termberth.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["termberth*"]
+
+[tool.setuptools.package-data]
+termberth = ["*.toml", "desktops/*.js"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B", "SIM", "RUF", "PERF"]
+
+[tool.mypy]
+python_version = "3.11"
+check_untyped_defs = true
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+module = ["dbus.*", "gi.*", "kitty.*"]
+ignore_missing_imports = true

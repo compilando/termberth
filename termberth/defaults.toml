@@ -1,0 +1,13 @@
+# Termberth reads this file when the user service starts.
+desktop = "kwin"
+terminals = ["kitty"]
+save_interval_seconds = 900
+save_on_logout = true
+restore_on_login = true
+capture_timeout_seconds = 4
+monitor_wait_seconds = 30
+placement_timeout_seconds = 12
+keep_snapshots = 2
+resume_hints = true
+layout_only = false
+exclude_dirs = []

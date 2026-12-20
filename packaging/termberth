@@ -1,0 +1,10 @@
+#!/usr/bin/python3 -I
+"""Start the per-user installation independently of the current directory."""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path.home() / ".local/lib/termberth"))
+from termberth.__main__ import main
+
+main()

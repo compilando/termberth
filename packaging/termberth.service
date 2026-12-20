@@ -1,0 +1,15 @@
+[Unit]
+Description=Termberth terminal workspace manager
+PartOf=graphical-session.target
+After=plasma-kwin_wayland.service plasma-ksmserver.service
+ConditionEnvironment=XDG_CURRENT_DESKTOP=KDE
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/lib/termberth
+ExecStart=/usr/bin/python3 -m termberth serve
+ExecReload=/bin/kill -USR1 $MAINPID
+UMask=0077
+
+[Install]
+WantedBy=plasma-workspace.target
