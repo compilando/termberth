@@ -15,7 +15,10 @@ from termberth.storage import Store, write
 class InterfaceTests(unittest.TestCase):
     def setUp(self):
         tmp = self.enterContext(tempfile.TemporaryDirectory())
-        self.enterContext(patch.dict(os.environ, XDG_CONFIG_HOME=tmp, XDG_STATE_HOME=tmp))
+        self.addCleanup(os.umask, os.umask(0o022))
+        self.enterContext(
+            patch.dict(os.environ, XDG_CONFIG_HOME=tmp, XDG_STATE_HOME=os.path.join(tmp, "state"))
+        )
         self.enterContext(patch("termberth.dashboard.service_state", return_value="active"))
         self.enterContext(patch("termberth.dashboard.curses.has_colors", return_value=False))
         self.enterContext(patch("termberth.dashboard.curses.curs_set"))
